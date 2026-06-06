@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Registro de Problemática</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+  <div class="w-full max-w-2xl bg-white shadow-lg rounded-lg p-6">
+    <h1 class="text-2xl font-bold text-gray-700 mb-4">Registro de Problemática</h1>
+    
+    <form id="formProblematica" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-600">Descripción</label>
+        <input id="descripcion" type="text" class="mt-1 w-full border rounded-md p-2"/>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-600">Entidad</label>
+        <select id="entidad" class="mt-1 w-full border rounded-md p-2"></select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-600">Municipio</label>
+        <select id="municipio" class="mt-1 w-full border rounded-md p-2"></select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-600">Localidad</label>
+        <select id="localidad" class="mt-1 w-full border rounded-md p-2"></select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-600">Domicilio</label>
+        <input id="domicilio" type="text" class="mt-1 w-full border rounded-md p-2"/>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-600">Tipo población</label>
+        <select id="tipo-poblacion" class="mt-1 w-full border rounded-md p-2">
+          <option value="rural">Rural</option>
+          <option value="urbano">Urbano</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-600">Tipo Camino</label>
+        <select id="tipo-camino" class="mt-1 w-full border rounded-md p-2">
+          <option value="">Seleccione tipo camino</option>
+          <option value="pavimentado">Pavimentado</option>
+          <option value="terraceria">Terracería</option>
+          <option value="veredas">Veredas</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="inline-flex items-center">
+          <input type="checkbox" id="internet" class="form-checkbox">
+          <span class="ml-2">¿Cuenta con Internet?</span>
+        </label>
+      </div>
+
+      <div>
+        <label class="inline-flex items-center">
+          <input type="checkbox" id="pavimento" class="form-checkbox">
+          <span class="ml-2">¿Cuenta con Pavimento?</span>
+        </label>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-2">Seleccione ubicación en el mapa</label>
+        <div id="map" class="w-full h-64 rounded-md"></div>
+      </div>
+
+      <div class="text-right">
+        <button type="submit"
+                class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700">
+          Guardar
+        </button>
+      </div>
+    </form>
+
+    <!-- Mensaje -->
+    <div id="mensaje" class="mt-4 text-center"></div>
+  </div>
+
+  <script>
+    // Inicializar mapa
+    var map = L.map('map').setView([19.289, -99.653], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    var marker, lat, lon;
+
+    map.on("click", function(e) {
+      lat = e.latlng.lat.toFixed(6);
+      lon = e.latlng.lng.toFixed(6);
+
+      if (marker) map.removeLayer(marker);
+      marker = L.marker([lat, lon]).addTo(map)
+        .bindPopup(`Coordenadas:<br>Lat: ${lat}<br>Lon: ${lon}`)
+        .openPopup();
+    });
+
+    // Cargar entidades
+    fetch("https://observatoriogeograficoamericalatina.org.mx/mgn-api/entidades.php/get")
+      .then(res => res.json())
+      .then(data => {
+        let entidadSelect = document.getElementById("entidad");
+        data.forEach(ent => {
+          let opt = document.createElement("option");
+          opt.value = ent.id_ent;
+          opt.textContent = ent.nom_ent;
+          entidadSelect.appendChild(opt);
+        });
+      });
+
+    // Municipios
+    document.getElementById("entidad").addEventListener("change", function() {
+      let idEnt = this.value;
+      fetch(`https://observatoriogeograficoamericalatina.org.mx/mgn-api/municipios.php/${idEnt}`)
+        .then(res => res.json())
+        .then(data => {
+          let municipioSelect = document.getElementById("municipio");
+          municipioSelect.innerHTML = "";
+          data.forEach(mun => {
+            let opt = document.createElement("option");
+            opt.value = mun.id_mun;
+            opt.textContent = mun.nom_mun;
+            municipioSelect.appendChild(opt);
+          });
+        });
+    });
+
+    // Localidades
+    document.getElementById("municipio").addEventListener("change", function() {
+      let idMun = this.value;
+      fetch(`https://observatoriogeograficoamericalatina.org.mx/mgn-api/localidades.php/?id_mun=${idMun}`)
+        .then(res => res.json())
+        .then(data => {
+          let localidadSelect = document.getElementById("localidad");
+          localidadSelect.innerHTML = "";
+          data.forEach(loc => {
+            let opt = document.createElement("option");
+            opt.value = loc.nom_loc;
+            opt.textContent = loc.nom_loc;
+            localidadSelect.appendChild(opt);
+          });
+        });
+    });
+
+    // Enviar formulario
+    const form = document.getElementById("formProblematica");
+    const mensajeDiv = document.getElementById("mensaje");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+
+      // Validar campos obligatorios
+      if (!document.getElementById("descripcion").value ||
+          !document.getElementById("entidad").value ||
+          !document.getElementById("municipio").value ||
+          !document.getElementById("localidad").value ||
+          !document.getElementById("domicilio").value ||
+          !document.getElementById("tipo-poblacion").value ||
+          !document.getElementById("tipo-camino").value ||
+          !lat || !lon) {
+        mensajeDiv.innerHTML = `<p class="bg-red-100 text-red-700 p-2 rounded">Debe llenar todos los campos y seleccionar ubicación en el mapa</p>`;
+        return;
+      }
+
+      const datosProblematica = {
+        descripcion: document.getElementById("descripcion").value,
+        entidad: document.getElementById("entidad").value,
+        municipio: document.getElementById("municipio").value,
+        localidad: document.getElementById("localidad").value,
+        domicilio: document.getElementById("domicilio").value,
+        tipo_poblacion: document.getElementById("tipo-poblacion").value,
+        tipo_camino: document.getElementById("tipo-camino").value,
+        internet: document.getElementById("internet").checked ? 1 : 0,
+        pavimento: document.getElementById("pavimento").checked ? 1 : 0,
+        lat: lat,
+        lon: lon
+      };
+
+      try {
+        const respuesta = await fetch("https://observatoriogeograficoamericalatina.org.mx/pa-api/problematica.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(datosProblematica)
+        });
+
+        const resultado = await respuesta.json();
+
+        mensajeDiv.innerHTML = `
+          <p class="bg-green-100 text-green-700 p-2 rounded">
+            Problemática registrada correctamente
+          </p>
+        `;
+      } catch (error) {
+        mensajeDiv.innerHTML = `
+          <p class="bg-red-100 text-red-700 p-2 rounded">
+            Error al registrar la problemática
+          </p>
+        `;
+      }
+    });
+  </script>
+</body>
+</html>
